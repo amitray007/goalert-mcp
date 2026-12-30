@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.0](https://github.com/amitray007/goalert-mcp/compare/v0.1.0...v0.2.0) (2026-12-30)
+
+
+### Features
+
+* guided setup for Sign in with Google via session token ([4b06f72](https://github.com/amitray007/goalert-mcp/commit/4b06f72744b60af6158767127e7318ddf9e99d86))
+
+
+### Documentation
+
+* add DeepWiki badge [skip ci] ([924cc6f](https://github.com/amitray007/goalert-mcp/commit/924cc6fb7952517e37d5c3b63e156b8d2404b7d1))
+* lead README with the goalert-mcp name for search/snippet ([78b0730](https://github.com/amitray007/goalert-mcp/commit/78b073001e518568722b35a1de01f592364d93f9))
+
 ## 0.1.0 (2026-06-03)
 
 
