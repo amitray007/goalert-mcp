@@ -5,7 +5,7 @@
 [![Node](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)](.nvmrc)
 [![DeepWiki](https://img.shields.io/badge/DeepWiki-amitray007%2Fgoalert--mcp-blue.svg?logo=data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAyCAYAAAAnWDnqAAAAAXNSR0IArs4c6QAAA05JREFUaEPtmUtyEzEQhtWTQyQLHNak2AB7ZnyXZMEjXMGeK/AIi+QuHrMnbChYY7MIh8g01fJoopFb0uhhEqqcbWTp06/uv1saEDv4O3n3dV60RfP947Mm9/SQc0ICFQgzfc4CYZoTPAswgSJCCUJUnAAoRHOAUOcATwbmVLWdGoH//PB8mnKqScAhsD0kYP3j/Yt5LPQe2KvcXmGvRHcDnpxfL2zOYJ1mFwrryWTz0advv1Ut4CJgf5uhDuDj5eUcAUoahrdY/56ebRWeraTjMt/00Sh3UDtjgHtQNHwcRGOC98BJEAEymycmYcWwOprTgcB6VZ5JK5TAJ+fXGLBm3FDAmn6oPPjR4rKCAoJCal2eAiQp2x0vxTPB3ALO2CRkwmDy5WohzBDwSEFKRwPbknEggCPB/imwrycgxX2NzoMCHhPkDwqYMr9tRcP5qNrMZHkVnOjRMWwLCcr8ohBVb1OMjxLwGCvjTikrsBOiA6fNyCrm8V1rP93iVPpwaE+gO0SsWmPiXB+jikdf6SizrT5qKasx5j8ABbHpFTx+vFXp9EnYQmLx02h1QTTrl6eDqxLnGjporxl3NL3agEvXdT0WmEost648sQOYAeJS9Q7bfUVoMGnjo4AZdUMQku50McDcMWcBPvr0SzbTAFDfvJqwLzgxwATnCgnp4wDl6Aa+Ax283gghmj+vj7feE2KBBRMW3FzOpLOADl0Isb5587h/U4gGvkt5v60Z1VLG8BhYjbzRwyQZemwAd6cCR5/XFWLYZRIMpX39AR0tjaGGiGzLVyhse5C9RKC6ai42ppWPKiBagOvaYk8lO7DajerabOZP46Lby5wKjw1HCRx7p9sVMOWGzb/vA1hwiWc6jm3MvQDTogQkiqIhJV0nBQBTU+3okKCFDy9WwferkHjtxib7t3xIUQtHxnIwtx4mpg26/HfwVNVDb4oI9RHmx5WGelRVlrtiw43zboCLaxv46AZeB3IlTkwouebTr1y2NjSpHz68WNFjHvupy3q8TFn3Hos2IAk4Ju5dCo8B3wP7VPr/FGaKiG+T+v+TQqIrOqMTL1VdWV1DdmcbO8KXBz6esmYWYKPwDL5b5FA1a0hwapHiom0r/cKaoqr+27/XcrS5UwSMbQAAAABJRU5ErkJggg==)](https://deepwiki.com/amitray007/goalert-mcp)
 
-`goalert-mcp` is an MCP (Model Context Protocol) server that gives an LLM read and write control over a [GoAlert](https://github.com/target/goalert) on-call management instance. It communicates with GoAlert over its GraphQL API, supports authentication via username/password (with automatic session refresh) or a pre-obtained session token, exposes 33 curated operator tools across alerts, services, schedules, rotations, escalation policies, and more, and includes a built-in read-only mode that hides all mutating tools.
+`goalert-mcp` is an MCP (Model Context Protocol) server that gives an LLM read and write control over a [GoAlert](https://github.com/target/goalert) on-call management instance. It communicates with GoAlert over its GraphQL API, supports authentication via username/password (with automatic session refresh) or a session token from a browser sign-in (for GoAlert instances that use Sign in with Google or other SSO), exposes 33 curated operator tools across alerts, services, schedules, rotations, escalation policies, and more, and includes a built-in read-only mode that hides all mutating tools.
 
 ---
 
@@ -39,21 +39,62 @@ All configuration is via environment variables.
 | Variable | Required | Description |
 |---|---|---|
 | `GOALERT_BASE_URL` | Yes | Base URL of the GoAlert instance, e.g. `https://goalert.example.com`. |
-| `GOALERT_USERNAME` | One credential set | Username for password auth. Pair with `GOALERT_PASSWORD`. |
-| `GOALERT_PASSWORD` | One credential set | Password for password auth. |
-| `GOALERT_TOKEN` | One credential set | Pre-obtained session token. Mutually exclusive with username/password. |
+| `GOALERT_USERNAME` | Setup A | Username for GoAlert's built-in login. Pair with `GOALERT_PASSWORD`. |
+| `GOALERT_PASSWORD` | Setup A | Password for GoAlert's built-in login. |
+| `GOALERT_TOKEN` | Setup B | Session token from a browser sign-in. Do not combine with username/password. |
 | `GOALERT_READ_ONLY` | No | Set to `true` to hide all mutating tools (safe read-only mode). |
 | `GOALERT_REFERER` | No | Override the `Referer` header sent with requests. Defaults to `GOALERT_BASE_URL`. |
 
-**Username + password is recommended.** The session token is obtained automatically on first use and refreshed on expiry. No manual token management needed.
+### Choose your setup
 
-**About `GOALERT_TOKEN`:** This must be a GoAlert *session* token — the kind returned by the login API. It is NOT a GoAlert "GraphQL API key" (those are restricted to a single hardcoded query and will not work). Session tokens expire in approximately 30 days and are not automatically refreshed; when one expires you must obtain a new one.
+| Your GoAlert sign-in page shows | Use |
+|---|---|
+| Username and password fields | Setup A: username + password |
+| Only "Sign in with Google" (or another SSO button) | Setup B: session token |
+
+If both appear, Setup A is simpler: goalert-mcp signs in by itself and refreshes the session when it expires.
+
+### Setup A: username + password
+
+Set `GOALERT_USERNAME` and `GOALERT_PASSWORD`. goalert-mcp signs in on first use and signs in again when the session expires. You do not need to manage a token.
+
+This needs GoAlert's built-in login to be on. If your admin turned it off for Google sign-in, ask them to keep it on for a service account, or use Setup B.
+
+### Setup B: Sign in with Google (session token)
+
+GoAlert completes Google sign-in in the browser and keeps the session in a cookie. You copy that cookie value into `GOALERT_TOKEN` once. goalert-mcp then sends it with every request and acts as you.
+
+1. Open your GoAlert URL in Chrome and sign in with Google.
+2. Open DevTools (`Cmd+Option+I` on macOS, `Ctrl+Shift+I` on Windows and Linux).
+3. Go to **Application > Cookies > your GoAlert URL**. In Firefox, go to **Storage > Cookies**.
+4. Copy the value of the `goalert_session.2` cookie.
+5. Set `GOALERT_TOKEN` to that value. Leave `GOALERT_USERNAME` and `GOALERT_PASSWORD` unset.
+
+goalert-mcp also accepts a pasted `goalert_session.2=...` pair or a `Bearer ...` value and removes the extra text.
+
+To confirm the token works, ask your MCP client to run `get_user` with no `id`. It returns your own GoAlert user. You can also test from a terminal:
+
+```bash
+curl -s https://goalert.example.com/api/graphql \
+  -H "Authorization: Bearer $GOALERT_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"query":"{ user { name email } }"}'
+```
+
+Keep these limits in mind:
+
+- **The session lasts about 30 days.** When it expires, tools return an error with these steps. Copy a new cookie value and restart goalert-mcp.
+- **Do not click "Log out" in GoAlert.** Logging out ends the session, and the token stops working at once. Close the tab instead.
+- **The token acts as you.** Treat it like a password. Store it in your MCP client's secret settings, not in a shared file or repository.
+- **Hosted MCP runners work too.** The browser step happens on your own machine. Only the token goes into the hosted runner's secrets.
+
+Do not use a GoAlert "GraphQL API key" here. GoAlert limits those keys to one fixed query, so they do not work with goalert-mcp.
 
 ---
 
 ## MCP client configuration
 
-### Claude Desktop — password mode
+### Claude Desktop: Setup A (username + password)
 
 Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
@@ -73,7 +114,7 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 }
 ```
 
-### Claude Desktop — token mode
+### Claude Desktop: Setup B (Sign in with Google)
 
 ```json
 {
@@ -83,7 +124,7 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
       "args": ["-y", "goalert-mcp"],
       "env": {
         "GOALERT_BASE_URL": "https://goalert.example.com",
-        "GOALERT_TOKEN": "your-session-token"
+        "GOALERT_TOKEN": "value-of-goalert_session.2-cookie"
       }
     }
   }
@@ -97,6 +138,15 @@ claude mcp add goalert \
   -e GOALERT_BASE_URL=https://goalert.example.com \
   -e GOALERT_USERNAME=admin \
   -e GOALERT_PASSWORD=your-password \
+  -- npx -y goalert-mcp
+```
+
+With Setup B (Sign in with Google):
+
+```bash
+claude mcp add goalert \
+  -e GOALERT_BASE_URL=https://goalert.example.com \
+  -e GOALERT_TOKEN=value-of-goalert_session.2-cookie \
   -- npx -y goalert-mcp
 ```
 
@@ -175,7 +225,7 @@ Tools marked **(read-only)** never modify GoAlert state. Tools marked **(mutatin
 | Tool | Type | Purpose |
 |---|---|---|
 | `list_users` | read-only | List users with search and cursor pagination. |
-| `get_user` | read-only | Get one user with their contact methods and on-call overview. |
+| `get_user` | read-only | Get one user (omit `id` to get the signed-in user) with their contact methods and on-call overview. |
 
 ### Integration keys
 

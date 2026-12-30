@@ -86,6 +86,13 @@ describe("get_user", () => {
     expect(r.structuredContent).toMatchObject({ id: "u1", name: "Alice" });
   });
 
+  test("without id returns the signed-in user", async () => {
+    const execute = vi.fn(async (..._args: any[]) => ({ user: { id: "me", name: "Me" } }));
+    const r = await tool("get_user").handler({ execute, paginate: vi.fn() } as any, {});
+    expect(execute.mock.calls[0]![1]).toEqual({ id: undefined });
+    expect(r.structuredContent).toMatchObject({ id: "me" });
+  });
+
   test("is marked non-mutating", () => {
     expect(tool("get_user").mutating).toBe(false);
   });

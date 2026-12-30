@@ -178,7 +178,7 @@ query ListUsers($input: UserSearchOptions) {
 }`;
 
 export const GET_USER = /* GraphQL */ `
-query GetUser($id: ID!) {
+query GetUser($id: ID) {
   user(id: $id) {
     id name email role
     contactMethods { id name dest { type args } disabled pending }

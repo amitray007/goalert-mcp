@@ -1,4 +1,4 @@
-import type { GoAlertConfig } from "../config.js";
+import { tokenSetupSteps, type GoAlertConfig } from "../config.js";
 import type { Authenticator } from "./auth.js";
 import { GoAlertAuthError, GoAlertError, mapGraphQLErrors, type GraphQLError } from "./errors.js";
 
@@ -74,6 +74,13 @@ export function createClient(config: GoAlertConfig, auth: Authenticator, fetchFn
     return Boolean(body.errors?.some((e) => /unauthor/i.test(e.message)));
   }
 
+  function unauthorized(): GoAlertAuthError {
+    const message = config.auth.mode === "token"
+      ? `GoAlert rejected GOALERT_TOKEN: the session expired or was logged out.\n${tokenSetupSteps(config.baseUrl)}`
+      : "Unauthorized: check GOALERT_USERNAME and GOALERT_PASSWORD";
+    return new GoAlertAuthError(message, undefined, undefined, 401);
+  }
+
   async function executeImpl<T>(query: string, variables: Record<string, unknown>): Promise<T> {
     let attempt = await once<T>(query, variables);
     let retried = false;
@@ -85,7 +92,7 @@ export function createClient(config: GoAlertConfig, auth: Authenticator, fetchFn
       retried = true;
     }
     if (attempt.status === 401) {
-      throw new GoAlertAuthError("Unauthorized — check GOALERT credentials / token validity", undefined, undefined, 401);
+      throw unauthorized();
     }
 
     let body = attempt.body as GraphQLResponse<T>;
@@ -96,11 +103,10 @@ export function createClient(config: GoAlertConfig, auth: Authenticator, fetchFn
       auth.invalidate();
       attempt = await once<T>(query, variables);
       retried = true;
-      if (attempt.status === 401) {
-        throw new GoAlertAuthError("Unauthorized — check GOALERT credentials / token validity", undefined, undefined, 401);
-      }
+      if (attempt.status === 401) throw unauthorized();
       body = attempt.body as GraphQLResponse<T>;
     }
+    if (isBodyUnauthorized(body)) throw unauthorized();
 
     if (body.errors?.length) throw mapGraphQLErrors(body.errors);
     if (body.data === undefined) throw new GoAlertError("GraphQL response had no data");

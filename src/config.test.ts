@@ -33,8 +33,21 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ GOALERT_TOKEN: "abc" })).toThrow(/GOALERT_BASE_URL/);
   });
 
-  test("no credentials throws", () => {
+  test("no credentials throws with both setup choices and the token steps", () => {
     expect(() => loadConfig(base)).toThrow(/credential/i);
+    expect(() => loadConfig(base)).toThrow(/Google/);
+    expect(() => loadConfig(base)).toThrow(/goalert_session\.2/);
+  });
+
+  test.each([
+    ["bare value", "abc.def"],
+    ["surrounding whitespace", "  abc.def\n"],
+    ["quotes", '"abc.def"'],
+    ["Bearer prefix", "Bearer abc.def"],
+    ["cookie name=value", "goalert_session.2=abc.def"],
+    ["full cookie header", "other=1; goalert_session.2=abc.def; x=2"],
+  ])("token normalization: %s", (_label, raw) => {
+    expect(loadConfig({ ...base, GOALERT_TOKEN: raw }).auth).toEqual({ mode: "token", token: "abc.def" });
   });
 
   test("both credential modes throws", () => {

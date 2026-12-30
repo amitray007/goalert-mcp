@@ -101,6 +101,31 @@ describe("graphql executor", () => {
     expect(f).toHaveBeenCalledTimes(2);
   });
 
+  test("token mode 401 explains how to get a new token, without retrying", async () => {
+    const tokenCfg: GoAlertConfig = { ...cfg, auth: { mode: "token", token: "T" } };
+    const f = vi.fn(async () => jsonRes("unauthorized", 401));
+    const client = createClient(tokenCfg, fakeAuth({ canRefresh: false }), f as any);
+    const err = (await client.execute("query{ok}").catch((e) => e)) as GoAlertAuthError;
+    expect(err).toBeInstanceOf(GoAlertAuthError);
+    expect(err.message).toMatch(/GOALERT_TOKEN/);
+    expect(err.message).toMatch(/goalert_session\.2/);
+    expect(err.message).toMatch(/https:\/\/ga\.example\.com/);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  test("token mode body-level Unauthorized also gives the token steps", async () => {
+    const tokenCfg: GoAlertConfig = { ...cfg, auth: { mode: "token", token: "T" } };
+    const f = vi.fn(async () => jsonRes({ errors: [{ message: "Unauthorized" }] }));
+    const client = createClient(tokenCfg, fakeAuth({ canRefresh: false }), f as any);
+    await expect(client.execute("query{ok}")).rejects.toThrow(/goalert_session\.2/);
+  });
+
+  test("password mode 401 names the password variables", async () => {
+    const f = vi.fn(async () => jsonRes("unauthorized", 401));
+    const client = createClient(cfg, fakeAuth(), f as any);
+    await expect(client.execute("query{ok}")).rejects.toThrow(/GOALERT_PASSWORD/);
+  });
+
   test("serializes: never two requests in flight at once", async () => {
     let inFlight = 0, maxInFlight = 0;
     const f = vi.fn(async () => {

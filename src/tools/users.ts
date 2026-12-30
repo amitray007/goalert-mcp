@@ -27,8 +27,8 @@ const listUsers: ToolDef = {
 const getUser: ToolDef = {
   name: "get_user",
   description:
-    "Get one user with their contact methods (dest type + args), and on-call overview (services and assignments). Read-only.",
-  inputSchema: { id: z.string() },
+    "Get one user with their contact methods (dest type + args), and on-call overview (services and assignments). Omit id to get the signed-in user, which also confirms the credentials work. Read-only.",
+  inputSchema: { id: z.string().optional() },
   mutating: false,
   handler: async (client, args) => {
     const d = await client.execute<{ user: unknown }>(GET_USER, { id: args.id });
